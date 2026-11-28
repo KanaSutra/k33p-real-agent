@@ -16,7 +16,13 @@ TIER50_KEYS = {
 }
 
 MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODELS = [
+    m.strip()
+    for m in os.environ.get(
+        "GEMINI_MODELS", "gemini-2.5-flash,gemini-2.0-flash,gemini-1.5-flash"
+    ).split(",")
+    if m.strip()
+]
 
 SYSTEM_PROMPT = (
     "You are the Keep It Real AI Agent for K33P iT R3AL MUZIC LLC, founded by Travis Barela Moquino "
@@ -44,30 +50,42 @@ def generate_live_reply(prompt: str, max_tokens: int) -> str:
             "to enable live AI completions."
         )
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={MODEL_API_KEY}"
-    )
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.7},
     }
+    encoded_payload = json.dumps(payload).encode("utf-8")
 
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    last_http_error = None
+    for model_name in GEMINI_MODELS:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={MODEL_API_KEY}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=encoded_payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            candidates = data.get("candidates") or []
+            if not candidates:
+                return "No response generated. Try rephrasing your prompt."
+            parts = candidates[0].get("content", {}).get("parts") or []
+            return "".join(p.get("text", "") for p in parts).strip()
+        except urllib.error.HTTPError as err:
+            last_http_error = err
+            if err.code == 404:
+                continue
+            raise
 
-    candidates = data.get("candidates") or []
-    if not candidates:
-        return "No response generated. Try rephrasing your prompt."
-    parts = candidates[0].get("content", {}).get("parts") or []
-    return "".join(p.get("text", "") for p in parts).strip()
+    if last_http_error is not None:
+        raise last_http_error
+    return "No supported Gemini model responded."
 
 
 class AgentHandler(BaseHTTPRequestHandler):
@@ -94,6 +112,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                     "agent": TIERS_CONFIG["agentName"],
                     "tiers": list(TIERS_CONFIG["tiers"].keys()),
                     "modelConnected": bool(MODEL_API_KEY),
+                    "models": GEMINI_MODELS,
                 },
             )
             return
@@ -151,7 +170,12 @@ class AgentHandler(BaseHTTPRequestHandler):
         try:
             reply_text = generate_live_reply(prompt.strip(), policy["maxOutputTokens"])
         except urllib.error.HTTPError as err:
-            self._send_json(502, {"error": f"Upstream model HTTP {err.code}"})
+            detail = ""
+            try:
+                detail = err.read().decode("utf-8", errors="ignore")[:240]
+            except Exception:
+                pass
+            self._send_json(502, {"error": f"Upstream model HTTP {err.code}", "detail": detail})
             return
         except Exception:
             self._send_json(502, {"error": "Upstream model request failed."})
