@@ -1,0 +1,18 @@
+{
+  "brand": "K33P iT R3AL MUZIC LLC",
+  "agentName": "Keep It Real AI Agent",
+  "tiers": {
+    "free": {
+      "priceUsd": 0,
+      "dailyPromptLimit": 15,
+      "maxOutputTokens": 450,
+      "cooldownSeconds": 5
+    },
+    "tier_50": {
+      "priceUsd": 50,
+      "dailyPromptLimit": 250,
+      "maxOutputTokens": 1400,
+      "cooldownSeconds": 1
+    }
+  }
+}
