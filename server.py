@@ -43,6 +43,12 @@ def resolve_tier(pass_key: str) -> str:
     return "free"
 
 
+def endpoint_base_for_key(api_key: str) -> str:
+    if api_key.startswith("AQ."):
+        return "https://aiplatform.googleapis.com/v1/publishers/google/models"
+    return "https://generativelanguage.googleapis.com/v1beta/models"
+
+
 def generate_live_reply(prompt: str, max_tokens: int) -> str:
     if not MODEL_API_KEY:
         return (
@@ -56,13 +62,11 @@ def generate_live_reply(prompt: str, max_tokens: int) -> str:
         "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.7},
     }
     encoded_payload = json.dumps(payload).encode("utf-8")
+    base_url = endpoint_base_for_key(MODEL_API_KEY)
 
     last_http_error = None
     for model_name in GEMINI_MODELS:
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model_name}:generateContent?key={MODEL_API_KEY}"
-        )
+        url = f"{base_url}/{model_name}:generateContent?key={MODEL_API_KEY}"
         req = urllib.request.Request(
             url,
             data=encoded_payload,
@@ -112,6 +116,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                     "agent": TIERS_CONFIG["agentName"],
                     "tiers": list(TIERS_CONFIG["tiers"].keys()),
                     "modelConnected": bool(MODEL_API_KEY),
+                    "keyMode": "aiplatform" if MODEL_API_KEY.startswith("AQ.") else "generativelanguage",
                     "models": GEMINI_MODELS,
                 },
             )
