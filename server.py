@@ -1,5 +1,7 @@
 import json
 import os
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,6 +15,15 @@ TIER50_KEYS = {
     if k.strip()
 }
 
+MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "").strip()
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
+SYSTEM_PROMPT = (
+    "You are the Keep It Real AI Agent for K33P iT R3AL MUZIC LLC, founded by Travis Barela Moquino "
+    "(artist name Kama Sutra King) in Espanola, New Mexico. Keep responses authentic, practical, "
+    "and aligned with zero-dollar overhead indie music execution, community empowerment, and creative hustle."
+)
+
 USAGE_MAP = {}
 
 
@@ -24,6 +35,39 @@ def resolve_tier(pass_key: str) -> str:
     if pass_key and str(pass_key).strip().upper() in TIER50_KEYS:
         return "tier_50"
     return "free"
+
+
+def generate_live_reply(prompt: str, max_tokens: int) -> str:
+    if not MODEL_API_KEY:
+        return (
+            "Blueprint online. Add MODEL_API_KEY in Render Environment Variables "
+            "to enable live AI completions."
+        )
+
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{GEMINI_MODEL}:generateContent?key={MODEL_API_KEY}"
+    )
+    payload = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.7},
+    }
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    candidates = data.get("candidates") or []
+    if not candidates:
+        return "No response generated. Try rephrasing your prompt."
+    parts = candidates[0].get("content", {}).get("parts") or []
+    return "".join(p.get("text", "") for p in parts).strip()
 
 
 class AgentHandler(BaseHTTPRequestHandler):
@@ -49,6 +93,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "agent": TIERS_CONFIG["agentName"],
                     "tiers": list(TIERS_CONFIG["tiers"].keys()),
+                    "modelConnected": bool(MODEL_API_KEY),
                 },
             )
             return
@@ -80,10 +125,12 @@ class AgentHandler(BaseHTTPRequestHandler):
 
         tier_name = resolve_tier(pass_key)
         policy = TIERS_CONFIG["tiers"][tier_name]
+        forwarded_for = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        client_ip = forwarded_for or self.client_address[0]
         client_id = (
             f"t50:{str(pass_key).strip().upper()}"
             if tier_name == "tier_50"
-            else f"free:{self.client_address[0]}"
+            else f"free:{client_ip}"
         )
 
         bucket_key = f"{today_key()}:{client_id}"
@@ -101,19 +148,24 @@ class AgentHandler(BaseHTTPRequestHandler):
             )
             return
 
+        try:
+            reply_text = generate_live_reply(prompt.strip(), policy["maxOutputTokens"])
+        except urllib.error.HTTPError as err:
+            self._send_json(502, {"error": f"Upstream model HTTP {err.code}"})
+            return
+        except Exception:
+            self._send_json(502, {"error": "Upstream model request failed."})
+            return
+
         USAGE_MAP[bucket_key] = current_count + 1
 
-        # Connect process.env / os.environ["MODEL_API_KEY"] inference call here
         self._send_json(
             200,
             {
                 "tier": tier_name,
                 "remainingToday": policy["dailyPromptLimit"] - (current_count + 1),
                 "maxOutputTokens": policy["maxOutputTokens"],
-                "reply": (
-                    f"[{TIERS_CONFIG['agentName']} | {tier_name.upper()}] "
-                    "Blueprint online. Connect MODEL_API_KEY in environment variables to return live model completions."
-                ),
+                "reply": reply_text,
             },
         )
 
