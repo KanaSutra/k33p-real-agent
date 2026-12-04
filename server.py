@@ -45,7 +45,7 @@ OFFICIAL CONTACT & HUBS:
 - AI & Studio Portal: https://ai.k33pitr3almuzic.monster
 - Merch & VIP Store: https://merch.k33pitr3almuzic.monster
 - Fan Vault: https://vault.k33pitr3almuzic.monster
-- Booking & Demos: booking@k33pitr3almuzic.monster | General: contact@k33pitr3almuzic.monster | Phone: (505) 423-0481
+- Booking & Demos: booking@k33pitr3almuzic.monster | General: contact@k33pitr3almuzic.monster | Phone: 505-901-4097
 
 Keep responses authentic, practical, encouraging, and aligned with zero-dollar overhead indie hustle, northern New Mexico roots, and K33P iT R3AL MUZIC LLC."""
 
@@ -228,7 +228,7 @@ LANDING_HTML = """<!DOCTYPE html>
         <a href="https://www.k33pitr3almuzic.monster" target="_blank" rel="noopener">Main Hub</a>
         <a href="https://merch.k33pitr3almuzic.monster" target="_blank" rel="noopener">Merch &amp; VIP Store</a>
         <a href="https://vault.k33pitr3almuzic.monster" target="_blank" rel="noopener">VIP Fan Vault</a>
-        <a href="tel:5054230481">Call (505) 423-0481</a>
+        <a href="tel:5059014097">Call 505-901-4097</a>
         <a href="mailto:booking@k33pitr3almuzic.monster">booking@k33pitr3almuzic.monster</a>
       </div>
     </header>
@@ -266,7 +266,7 @@ LANDING_HTML = """<!DOCTYPE html>
           Request $50 VIP Passcode
         </a>
         <p style="font-size: 12px; color: var(--muted); margin: 10px 0 0; text-align: center;">
-          Or visit <a href="https://merch.k33pitr3almuzic.monster" target="_blank" rel="noopener" style="color: var(--gold);">merch.k33pitr3almuzic.monster</a> &bull; Call (505) 423-0481
+          Or visit <a href="https://merch.k33pitr3almuzic.monster" target="_blank" rel="noopener" style="color: var(--gold);">merch.k33pitr3almuzic.monster</a> &bull; Call 505-901-4097
         </p>
       </aside>
     </div>
@@ -320,7 +320,7 @@ LANDING_HTML = """<!DOCTYPE html>
 
     <footer>
       &copy; 2026 <strong>K33P iT R3AL MUZIC LLC</strong> &bull; Espa&ntilde;ola, New Mexico &bull;
-      <a href="mailto:contact@k33pitr3almuzic.monster">contact@k33pitr3almuzic.monster</a> &bull; (505) 423-0481
+      <a href="mailto:contact@k33pitr3almuzic.monster">contact@k33pitr3almuzic.monster</a> &bull; 505-901-4097
     </footer>
   </div>
 
